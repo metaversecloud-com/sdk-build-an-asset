@@ -188,7 +188,6 @@ test.describe("admin pickup", () => {
   });
 
   test("picking up a snowman also releases its owner's record", async ({ page, world }) => {
-    test.fail(true, "EXP-434: pickup deletes the asset but leaves worldDataObject[theme][owner] pointing at it");
     await world.seed({
       isAdmin: true,
       asset: { uniqueName: snowmanOf("profile-other") },

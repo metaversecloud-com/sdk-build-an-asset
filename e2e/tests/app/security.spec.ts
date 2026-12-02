@@ -63,7 +63,6 @@ test.describe("other players' builds", () => {
   });
 
   test("a player can't empty a locker someone else owns", async ({ page, world }) => {
-    test.fail(true, "EXP-434: /dropped-assets/clear has no owner/admin check");
     await world.seed({
       isAdmin: false,
       asset: buildAsset("locker", { topLayerURL: placeholderUrl("locker") }),
@@ -81,7 +80,6 @@ test.describe("other players' builds", () => {
   });
 
   test("a player can't pick up a snowman someone else built", async ({ page, world }) => {
-    test.fail(true, "EXP-434: /dropped-assets/pickup deletes whatever assetId it is given");
     await world.seed({
       isAdmin: false,
       asset: buildAsset("snowman", { uniqueName: "snowmanSystem-profile-other" }),
@@ -97,7 +95,6 @@ test.describe("other players' builds", () => {
   });
 
   test("a player can't hold two lockers at once", async ({ page, world }) => {
-    test.fail(true, "EXP-434: /claim doesn't check the player already owns a locker; the first stays claimed but orphaned");
     await world.seed({
       asset: buildAsset("locker"),
       extraAssets: { mine: buildAsset("locker", { id: "mine", topLayerURL: placeholderUrl("locker") }) },
@@ -114,7 +111,6 @@ test.describe("other players' builds", () => {
 
 test.describe("server-side validation", () => {
   test("saving a locker without a base is rejected", async ({ page, world }) => {
-    test.fail(true, "EXP-434: handleEditDroppedAsset ignores validateImageInfo's result");
     await world.seed({
       asset: buildAsset("locker", { topLayerURL: placeholderUrl("locker") }),
       worldData: { locker: { [world.profileId]: owned("locker", KEY_ASSET_ID) } },
@@ -131,7 +127,6 @@ test.describe("server-side validation", () => {
   });
 
   test("a snowman without a body is not dropped", async ({ page, world }) => {
-    test.fail(true, "EXP-434: /dropped-assets/drop never checks required parts");
     await world.seed();
 
     const response = await page.request.post(world.api("/dropped-assets/drop", { themeName: "snowman" }), {
