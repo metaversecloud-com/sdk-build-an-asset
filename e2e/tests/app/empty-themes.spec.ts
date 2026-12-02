@@ -176,7 +176,6 @@ test.describe("claiming and decorating", () => {
   });
 
   test("a player who claims a taken locker is told so instead of being sent to the editor", async ({ page, world }) => {
-    test.fail(true, "EXP-434: Home ignores isAssetAlreadyTaken from /claim and opens the editor anyway");
     await world.seed({
       asset: buildAsset("locker", { topLayerURL: placeholderUrl("locker") }),
       worldData: { locker: { "profile-other": owned("locker", KEY_ASSET_ID) } },
