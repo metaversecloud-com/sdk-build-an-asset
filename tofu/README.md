@@ -13,32 +13,55 @@ roles in `aws/iam_sdk_apps_irsa.tf`.
 
 | Where | What |
 | --- | --- |
-| topia-sdk-prod `471112828260` | S3 buckets `sdk-build-an-asset` (basset0) and `sdk-locker` (locker0), once `create_buckets = true` |
-| topia-sdk-prod `471112828260` | `<bucket>-task-bucket` policy → `topia-prod-<svc>-task` and IRSA role `sdk-apps-prod-<svc>-irsa` |
-| stride-sdk-prod `637423291416` | `<bucket>-task-bucket` policy → `stride-prod-<svc>-task` (basset0, locker0) |
-| schoolspace-prod `637423330669` | `sdk-build-an-asset-task-bucket` policy → `sspace-prod-basset0-task` (locker0 does not run there) |
-| dev / infra-sandbox `368076259134` | IRSA roles `sdk-apps-dev-basset0-irsa` (imported) and `sdk-apps-dev-locker0-irsa` |
+| topia-sdk-prod `471112828260` | S3 bucket `sdk-build-an-asset` once `create_buckets = true` |
+| topia-sdk-prod `471112828260` | policy `sdk-build-an-asset-basset0-prod-bucket` → ECS task role `topia-prod-basset0-task` + IRSA role `sdk-build-an-asset-basset0-prod-irsa` (`sdk-apps-prod:basset0-sa` on topia-prod-sdk) |
+| stride-sdk-prod `637423291416` | policy `sdk-build-an-asset-basset0-prod-bucket` → ECS task role `stride-prod-basset0-task`; IRSA role once the account has an EKS cluster |
+| schoolspace-prod `637423330669` | policy `sdk-build-an-asset-basset0-prod-bucket` → ECS task role `sspace-prod-basset0-task`; IRSA role once the account has an EKS cluster |
+| dev / infra-sandbox `368076259134` | IRSA role `sdk-build-an-asset-basset0-dev-irsa` + policy `sdk-build-an-asset-basset0-dev-bucket` (`sdk-apps-dev:basset0-sa`) |
+| topia-sdk-prod `471112828260` | S3 bucket `sdk-locker` once `create_buckets = true` |
+| topia-sdk-prod `471112828260` | policy `sdk-build-an-asset-locker0-prod-bucket` → ECS task role `topia-prod-locker0-task` + IRSA role `sdk-build-an-asset-locker0-prod-irsa` (`sdk-apps-prod:locker0-sa` on topia-prod-sdk) |
+| stride-sdk-prod `637423291416` | policy `sdk-build-an-asset-locker0-prod-bucket` → ECS task role `stride-prod-locker0-task`; IRSA role once the account has an EKS cluster |
+| dev / infra-sandbox `368076259134` | IRSA role `sdk-build-an-asset-locker0-dev-irsa` + policy `sdk-build-an-asset-locker0-dev-bucket` (`sdk-apps-dev:locker0-sa`) |
 
-Every bucket lives in **topia-sdk-prod** (`471112828260`). Every other account
-reaches it cross-account, which needs a grant on both sides: an identity
-policy on the principal *and* the bucket policy's `CrossAccountReadWrite`
-statement. Inside topia-sdk-prod the identity policy is enough.
+Every bucket lives in **topia-sdk-prod** (`471112828260`). Every role and
+policy here uses this workspace's own names
+(`<repo>-<svc>-<env>-irsa`, `<repo>-<svc>-<env>-bucket`), never the ones
+infra-terraform created for the same apps: the ECS task roles,
+`PL-*Bucket_policy` and `sdk-apps-<env>-<svc>-irsa`. The two sets overlap
+until the ServiceAccounts move to these roles and SDK ECS is retired, so
+removing infra-terraform's set later breaks nothing here.
 
-`imports.tf` adopts the dev IRSA roles that already exist instead of
-recreating them.
+Every prod account the app runs in (Topia, Stride, SchoolSpace) gets the same
+set from `modules/prod-account`: a `<repo>-<svc>-prod-bucket` policy, attached
+to the ECS task role while SDK ECS runs there (`ecs_task_roles`) and to a
+`<repo>-<svc>-prod-irsa` role once the account has an EKS cluster
+(`eks_prod`). Only topia-prod-sdk exists today.
+
+Cross-account access needs a grant on both sides: an identity policy on the
+principal *and* the bucket policy's `CrossAccountReadWrite` statement. The
+bucket policy names the Stride and SchoolSpace task roles and IRSA roles
+(the latter before they exist), the dev IRSA roles (new and legacy) and the
+developer role by `aws:PrincipalArn`, so a role that does not exist yet, or
+is later deleted, does not invalidate it.
+
+Before SDK ECS is removed from an account, set that account to `false` in
+`ecs_task_roles` and apply, or deleting the task role fails on the attachment.
 
 ## How four accounts work from one workspace
 
 Terrakube issues one web-identity JWT per job, and every account's
 `terrakube-role` trusts `organization:topia-mgmt:workspace:*`. `providers.tf`
 declares one aliased provider per account and only overrides `role_arn`.
-Adding an account means adding a provider block *and* its resources.
 
 ## Bucket migration
 
 `create_buckets` defaults to `false`. Merging this applies only the IAM side,
 which works against the buckets where they are today, because a bucket ARN
-does not include the account.
+does not include the account. (Cross-account to a bucket still in dev, the
+prod roles also need that bucket's policy to allow them; the current policies
+allow the prod account roots, except sdk-scavenger-hunt, which names task
+roles only. The ECS task roles keep working throughout through their
+`PL-*Bucket_policy`.)
 
 The bucket names have to stay the same: the app stores full object URLs
 (`https://<bucket>.s3.amazonaws.com/...`) in world data. S3 cannot rename a
